@@ -25,7 +25,8 @@ const getAdapter = () => {
                 database: parsed.pathname.replace(/^\//, "") || "bsa",
                 connectionLimit: 20,
                 connectTimeout: 10000,
-                acquireTimeout: 10000
+                acquireTimeout: 10000,
+                allowPublicKeyRetrieval: true
             };
         } catch (e) {
             dbConfig = {
@@ -36,7 +37,8 @@ const getAdapter = () => {
                 database: "bsa",
                 connectionLimit: 20,
                 connectTimeout: 10000,
-                acquireTimeout: 10000
+                acquireTimeout: 10000,
+                allowPublicKeyRetrieval: true
             };
         }
 
@@ -50,7 +52,10 @@ const prismaClientSingleton = () => {
     return new PrismaClient({ adapter });
 };
 
-const prisma = globalThis.prisma ?? prismaClientSingleton();
+const prisma =
+    globalThis.prisma && (globalThis.prisma as any).rEGRL002
+        ? globalThis.prisma
+        : prismaClientSingleton();
 
 export default prisma;
 

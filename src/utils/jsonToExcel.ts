@@ -38,6 +38,12 @@ export async function generateExcelFromJson(
         const buf = await wb.xlsx.writeBuffer();
         return Buffer.from(buf);
     }
+    if (returnKey.includes("RL002") || returnKey.includes("REGRL002") || returnKey.includes("LOAN_RAN & REGRL002")) {
+        const { jsonToExcelREGRL002 } = await import("./services/REGRL002/REGRL002");
+        const wb = await jsonToExcelREGRL002(jsonData, outputExcelPath);
+        const buf = await wb.xlsx.writeBuffer();
+        return Buffer.from(buf);
+    }
     const instCode = (jsonData?.InstCode || "0000001").toString();
     const finYear = jsonData?.FinYear || new Date().getFullYear();
     const startDate = jsonData?.StartDate?.split("T")[0] || "";

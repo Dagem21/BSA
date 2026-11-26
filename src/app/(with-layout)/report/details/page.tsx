@@ -188,6 +188,8 @@ export default function Details() {
             case "Reserve BaseRB001":
                 return <RB001ExcelView activeFileName={report.json} />;
             case "LOAN_RAN & REGRL002":
+            case "LOAN_RAN&REGRL002":
+            case "REGRL002":
                 return <REGRL002ExcelView activeFileName={report.json} />;
             case "IFB_LON_R & RWW002":
                 return <RWW002ExcelView activeFileName={report.json} />;

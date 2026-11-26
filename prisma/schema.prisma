@@ -257,3 +257,20 @@ model SE002 {
   @@index([BUSINESS_DATE])
   @@map("SE002")
 }
+
+model REGRL002 {
+  id             String    @id @default(uuid()) @db.VarChar(36)
+  BUSINESS_DATE  DateTime  @map("BUSINESS_DATE") @db.Date
+
+  CODE           String?   @map("CODE") @db.VarChar(100)
+  REGION         String?   @map("REGION") @db.VarChar(100)
+  LOAN_TYPE      String?   @map("LOAN_TYPE") @db.VarChar(100)
+  RANGES         String?   @map("RANGES") @db.VarChar(100)
+  AMOUNT         Decimal?  @default(0.00) @map("AMOUNT") @db.Decimal(20, 2)
+  NO_BORROWER    Int?      @map("NO_BORROWER")
+  NO_ACCOUNT     Int?      @map("NO_ACCOUNT")
+  LOAD_TIMESTAMP DateTime? @map("LOAD_TIMESTAMP") @db.Date
+
+  @@index([BUSINESS_DATE])
+  @@map("REGRL002")
+}

@@ -154,6 +154,8 @@ export const fileProcessor = async (
                 processor = processKK001Report;
                 break;
             case "LOAN_RAN & REGRL002":
+            case "LOAN_RAN&REGRL002":
+            case "REGRL002":
                 processor = processREGRL002Report;
                 break;
             case "CDby Sector and RegMD002":

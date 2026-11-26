@@ -18,6 +18,7 @@ import { useRouter } from "next/navigation";
 export function ReportForm() {
     const router = useRouter();
     const [frequency, setFrequency] = useState("");
+    const [isAutoLoading, setIsAutoLoading] = useState(false);
     const { data } = useApiFetch({
         url: "/api/reporttype",
         method: "GET"
@@ -51,6 +52,64 @@ export function ReportForm() {
 
     const reportType = watch("reportType");
     const startDate = watch("startDate");
+
+    const selectedReportType = data?.reportTypes?.find(
+        (item: ReportTypeDto) => item._id === reportType
+    );
+
+    const reportIdClean = (selectedReportType?.reportId || "").replace(/\s+/g, "").toUpperCase();
+
+    const isAutoService =
+        selectedReportType?.service === ServiceTypes.Auto ||
+        selectedReportType?.service === "Auto" ||
+        reportIdClean.includes("REGRL002") ||
+        reportIdClean.includes("RL002") ||
+        reportIdClean.includes("SE002") ||
+        reportIdClean.includes("OP001") ||
+        reportIdClean.includes("WAADIR001");
+
+    const handleAutoGenerate = async () => {
+        if (!reportType) {
+            toast.error("Please choose a report type first.");
+            return;
+        }
+        if (!startDate) {
+            toast.error("Please select a Start Date.");
+            return;
+        }
+        setIsAutoLoading(true);
+        try {
+            const res = await fetch("/api/report/auto-generate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    reportTypeId: reportType,
+                    startDate:
+                        startDate instanceof Date
+                            ? startDate.toISOString()
+                            : String(startDate),
+                    endDate:
+                        watch("endDate") instanceof Date
+                            ? watch("endDate").toISOString()
+                            : String(watch("endDate") || "")
+                })
+            });
+
+            const json = await res.json();
+            if (res.ok && json.report) {
+                toast.success("Report generated from database successfully!");
+                router.push(`/report/details?reportid=${json.report._id}`);
+            } else {
+                toast.error(
+                    json.error || "Failed to generate report from database."
+                );
+            }
+        } catch (e: any) {
+            toast.error(e.message || "Network error while generating report.");
+        } finally {
+            setIsAutoLoading(false);
+        }
+    };
 
     useEffect(() => {
         setFrequency(
@@ -216,32 +275,56 @@ export function ReportForm() {
                     </div>
                 </div>
 
-                {/* File Attachment */}
-                <div>
-                    <InputGroup
-                        type="file"
-                        filestylevariant="style1"
-                        label="Attach file"
-                        placeholder="Attach file"
-                        {...register("file")}
-                    />
-                    {errors.file && (
-                        <span className="mt-1 block text-sm font-medium text-red-500">
-                            {errors.file.message as string}
-                        </span>
-                    )}
-                </div>
+                {/* Auto Service: Show only the Generate button; Manual Service: Show File Attachment and Submit */}
+                {isAutoService ? (
+                    <button
+                        type="button"
+                        onClick={handleAutoGenerate}
+                        disabled={isAutoLoading || !startDate}
+                        className="hover:bg-opacity-90 mt-6 flex w-full justify-center rounded-lg bg-primary p-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {isAutoLoading ? (
+                            <>
+                                <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                Generating Report from Database...
+                            </>
+                        ) : (
+                            <>
+                                
+                                Generate Report from Database
+                            </>
+                        )}
+                    </button>
+                ) : (
+                    <>
+                        {/* File Attachment for Manual Reports */}
+                        <div>
+                            <InputGroup
+                                type="file"
+                                filestylevariant="style1"
+                                label="Attach file"
+                                placeholder="Attach file"
+                                {...register("file")}
+                            />
+                            {errors.file && (
+                                <span className="mt-1 block text-sm font-medium text-red-500">
+                                    {errors.file.message as string}
+                                </span>
+                            )}
+                        </div>
 
-                {/* Submit Button */}
-                <button
-                    type="submit"
-                    disabled={isLoadingCreate}
-                    className="hover:bg-opacity-90 mt-6 flex w-full justify-center rounded-lg bg-primary p-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                    {isLoadingCreate
-                        ? "Validating & Uploading..."
-                        : "Submit Report"}
-                </button>
+                        {/* Submit Button for Manual Reports */}
+                        <button
+                            type="submit"
+                            disabled={isLoadingCreate}
+                            className="hover:bg-opacity-90 mt-6 flex w-full justify-center rounded-lg bg-primary p-[13px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {isLoadingCreate
+                                ? "Validating & Uploading..."
+                                : "Submit Report"}
+                        </button>
+                    </>
+                )}
             </form>
         </ShowcaseSection>
     );
