@@ -53,6 +53,7 @@ import { FABS001ExcelView } from "@/components/ReportViews/fabs001-excel-view";
 import { C2001ExcelView } from "@/components/ReportViews/c2001-excel-view";
 import { DF001ExcelView } from "@/components/ReportViews/df001-excel-view";
 import { C5001ExcelView } from "@/components/ReportViews/c5001-excel-view";
+import { IFD001ExcelView } from "@/components/ReportViews/ifd001-excel-view";
 
 export default function Details() {
     const searchParams = useSearchParams();
@@ -249,6 +250,11 @@ export default function Details() {
             case "MCR5C001":
             case "5C001":
                 return <C5001ExcelView activeFileName={report.json} />;
+            case "1IFD001":
+            case "IFD001":
+            case "1IFD001 IFD001":
+            case "IFD001 IFD001":
+                return <IFD001ExcelView activeFileName={report.json} />;
             default:
                 return (
                     <>

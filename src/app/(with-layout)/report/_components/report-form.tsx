@@ -57,16 +57,10 @@ export function ReportForm() {
         (item: ReportTypeDto) => item._id === reportType
     );
 
-    const reportIdClean = (selectedReportType?.reportId || "").replace(/\s+/g, "").toUpperCase();
-
     const isAutoService =
         selectedReportType?.service === ServiceTypes.Auto ||
         selectedReportType?.service === "Auto" ||
-        reportIdClean.includes("REGRL002") ||
-        reportIdClean.includes("RL002") ||
-        reportIdClean.includes("SE002") ||
-        reportIdClean.includes("OP001") ||
-        reportIdClean.includes("WAADIR001");
+        selectedReportType?.service?.toLowerCase() === "auto";
 
     const handleAutoGenerate = async () => {
         if (!reportType) {

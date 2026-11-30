@@ -32,6 +32,12 @@ export async function generateExcelFromJson(
         const buf = await wb.xlsx.writeBuffer();
         return Buffer.from(buf);
     }
+    if (returnKey.includes("IFD001") || returnKey.includes("1IFD001")) {
+        const { jsonToExcelIFD001 } = await import("./services/IFD001/IFD001");
+        const wb = await jsonToExcelIFD001(jsonData, outputExcelPath);
+        const buf = await wb.xlsx.writeBuffer();
+        return Buffer.from(buf);
+    }
     if (returnKey.includes("MB001")) {
         const { jsonToExcelMB001 } = await import("./services/MB001/MB001");
         const wb = await jsonToExcelMB001(jsonData, outputExcelPath);

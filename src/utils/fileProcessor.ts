@@ -69,6 +69,7 @@ import { processFO002Report } from "./services/FO002/FO002";
 import { process2C001Report } from "./services/2C001/2C001";
 import { process6F001Report } from "./services/6F001/6F001";
 import { process5C001Report } from "./services/5C001/5C001";
+import { processIFD001Report } from "./services/IFD001/IFD001";
 
 export const fileProcessor = async (
     instCode: string,
@@ -314,6 +315,12 @@ export const fileProcessor = async (
             case "MCR5C001":
             case "5C001":
                 processor = process5C001Report;
+                break;
+            case "1IFD001":
+            case "IFD001":
+            case "1IFD001 IFD001":
+            case "IFD001 IFD001":
+                processor = processIFD001Report;
                 break;
             default:
                 break;

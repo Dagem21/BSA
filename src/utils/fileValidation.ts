@@ -89,6 +89,16 @@ export async function validateTemplate(
                     );
                 });
                 if (found) EXPECTED_SHEET_NAME = found;
+            } else if (clean.includes("IFD001") || clean.includes("1IFD001")) {
+                const found = workbook.SheetNames.find((s) => {
+                    const sl = s.toLowerCase();
+                    return (
+                        sl.includes("ifb user file") ||
+                        sl.includes("ifd001") ||
+                        sl.includes("1ifd001")
+                    );
+                });
+                if (found) EXPECTED_SHEET_NAME = found;
             }
         }
 
@@ -694,6 +704,20 @@ export async function validateTemplate(
                             "This is not the exact 5C001 Excel template file."
                     };
                 }
+            } else if (cleanId.includes("IFD001") || cleanId.includes("1IFD001")) {
+                const isIFD001 =
+                    codeA1.includes("1IFD001") ||
+                    codeA1.includes("IFD001") ||
+                    EXPECTED_SHEET_NAME.toLowerCase().includes("ifb user file") ||
+                    getCellText("D3").toUpperCase().includes("INTEREST-FREE BANKING") ||
+                    getCellText("B1").toUpperCase().includes("INSTITUTION CODE");
+                if (!isIFD001) {
+                    return {
+                        isValid: false,
+                        errorMessage:
+                            "This is not the exact IFD001 Excel template file."
+                    };
+                }
             }
         }
 
@@ -714,8 +738,16 @@ export async function validateTemplate(
                     expectedReportId.toUpperCase().includes("BOR_TEN_PER"))) ||
             getCellText("B5").toLowerCase().includes("instiution") ||
             getCellText("B5").toLowerCase().includes("institution");
+        const isIFD001Header =
+            (expectedReportId &&
+                (expectedReportId.toUpperCase().includes("IFD001") ||
+                    expectedReportId.toUpperCase().includes("1IFD001"))) ||
+            getCellText("B1").toLowerCase().includes("institution") ||
+            getCellText("B1").toLowerCase().includes("instiution") ||
+            codeA1.includes("1IFD001") ||
+            codeA1.includes("IFD001");
 
-        if (!isOP001 && !isZS001 && !isNN001Header && !isLB002Header) {
+        if (!isOP001 && !isZS001 && !isNN001Header && !isLB002Header && !isIFD001Header) {
             // Flexible check: ensure at least one institution code label exists
             const hasHeader = REQUIRED_CELL_CHECKS.some((check) =>
                 getCellText(check.cell).toLowerCase().includes("instiution")
