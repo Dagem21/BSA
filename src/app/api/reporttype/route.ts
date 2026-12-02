@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
             createdBy: decodedToken?.id
         };
 
-        const { created } = await createReportType(reportTypeFormatted);
+        const { created, error: createError } = await createReportType(reportTypeFormatted);
         if (created) {
             return new Response(
                 JSON.stringify({
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
         }
         return new Response(
             JSON.stringify({
-                error: "Report type not created."
+                error: createError || "Report type not created."
             }),
             {
                 status: 400,
@@ -184,7 +184,7 @@ export async function PUT(request: NextRequest) {
             }).filter(([_, value]) => value !== null)
         ) as ReportTypeDto;
 
-        const { updated } = await updateReportType(
+        const { updated, error: updateError } = await updateReportType(
             validatedReportType.id,
             reportTypeFormatted
         );
@@ -201,7 +201,7 @@ export async function PUT(request: NextRequest) {
         }
         return new Response(
             JSON.stringify({
-                error: "Report type not updated."
+                error: updateError || "Report type not updated."
             }),
             {
                 status: 400,

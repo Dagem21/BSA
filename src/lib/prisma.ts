@@ -53,7 +53,10 @@ const prismaClientSingleton = () => {
 };
 
 const prisma =
-    globalThis.prisma && (globalThis.prisma as any).rEGRL002
+    globalThis.prisma &&
+    (globalThis.prisma as any).rEGRL002 &&
+    (globalThis.prisma as any).dR002 &&
+    (globalThis.prisma as any).iD002
         ? globalThis.prisma
         : prismaClientSingleton();
 

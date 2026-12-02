@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
     try {
         await verifyUserAuth();
         const body = await request.json();
-        const { reportTypeId, startDate, force } = body;
+        const { reportTypeId, startDate, endDate, force } = body;
 
         if (!reportTypeId) {
             return NextResponse.json(
@@ -35,12 +35,14 @@ export async function POST(request: NextRequest) {
         }
 
         const targetDate = startDate ? new Date(startDate) : new Date();
+        const targetEndDate = endDate ? new Date(endDate) : undefined;
 
         const result = await service(
             reportType._id?.toString(),
             reportType.reportId,
             targetDate,
-            force !== undefined ? force : true
+            force !== undefined ? force : true,
+            targetEndDate
         );
 
         if (result && result.success && result.report) {

@@ -4,8 +4,7 @@ const reportTypeSchema = new mongoose.Schema(
     {
         reportId: {
             type: String,
-            required: true,
-            unique: true
+            required: true
         },
         description: {
             type: String,
@@ -27,6 +26,8 @@ const reportTypeSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+reportTypeSchema.index({ reportId: 1, service: 1 }, { unique: true });
 
 module.exports =
     mongoose?.models?.reporttypes ||

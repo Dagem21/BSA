@@ -247,3 +247,110 @@ export async function processID002Report(
         };
     }
 }
+
+export async function jsonToExcelID002(
+    jsonData: any,
+    outputExcelPath?: string
+): Promise<ExcelJS.Workbook> {
+    const workbook = new ExcelJS.Workbook();
+    const templateDir = path.join(process.cwd(), "templates");
+    const filePath = path.join(templateDir, "ID002.xlsx");
+
+    if (fs.existsSync(filePath)) {
+        await workbook.xlsx.readFile(filePath);
+    } else {
+        throw new Error(`Template not found at ${filePath}`);
+    }
+
+    const worksheet =
+        workbook.getWorksheet("Interest Free Deposit by Range") ||
+        workbook.getWorksheet("INT_FRE_RANID002") ||
+        workbook.getWorksheet("ID002") ||
+        workbook.worksheets[0];
+
+    if (!worksheet) {
+        throw new Error("Invalid ID002 template: worksheet not found.");
+    }
+
+    worksheet.getCell("C8").value = jsonData?.InstCode || "0000001";
+    worksheet.getCell("C9").value = jsonData?.FinYear || new Date().getFullYear();
+    worksheet.getCell("C10").value = formatIsoString(jsonData?.StartDate);
+    worksheet.getCell("C11").value = formatIsoString(jsonData?.EndDate);
+
+    const itemsMap = new Map<string, string>();
+    if (Array.isArray(jsonData?.ReturnItemsList)) {
+        for (const item of jsonData.ReturnItemsList) {
+            if (item && item.Code) {
+                itemsMap.set(item.Code, item.Value);
+            }
+        }
+    }
+
+    const safeSet = (cell: ExcelJS.Cell, valStr: string | undefined): number => {
+        const raw =
+            valStr !== undefined && valStr !== null ? String(valStr).trim() : "0";
+        const num = parseFloat(raw.replace(/,/g, ""));
+        const finalVal = isNaN(num) ? 0 : num;
+        if (cell.formula) {
+            cell.value = { formula: cell.formula, result: finalVal };
+        } else if (typeof cell.value === "object" && cell.value !== null) {
+            cell.value = { ...(cell.value as any), result: finalVal };
+        } else {
+            cell.value = finalVal;
+        }
+        return finalVal;
+    };
+
+    let codeCounter = 37736;
+    const totalColSums: number[] = Array(12).fill(0);
+
+    // Rows 17..128 (14 regions x 8 sub-rows)
+    for (let regIndex = 0; regIndex < 14; regIndex++) {
+        const startRow = 17 + regIndex * 8;
+        for (let subRowIndex = 0; subRowIndex < 8; subRowIndex++) {
+            const excelRowIndex = startRow + subRowIndex;
+            const row = worksheet.getRow(excelRowIndex);
+            for (let colIndex = 0; colIndex < 12; colIndex++) {
+                const excelColIndex = 3 + colIndex;
+                const codeStr = `ID002_${codeCounter}`;
+                codeCounter++;
+                const val = safeSet(row.getCell(excelColIndex), itemsMap.get(codeStr));
+                if (subRowIndex === 0) {
+                    totalColSums[colIndex] += val;
+                }
+            }
+        }
+    }
+
+    // Row 129 (Total Deposits Row)
+    const totalRow = worksheet.getRow(129);
+    for (let colIndex = 0; colIndex < 12; colIndex++) {
+        const excelColIndex = 3 + colIndex;
+        safeSet(totalRow.getCell(excelColIndex), String(totalColSums[colIndex]));
+    }
+
+    workbook.calcProperties.fullCalcOnLoad = true;
+
+    if (outputExcelPath) {
+        const excelDir = path.dirname(outputExcelPath);
+        if (!fs.existsSync(excelDir)) {
+            fs.mkdirSync(excelDir, { recursive: true });
+        }
+        await workbook.xlsx.writeFile(outputExcelPath);
+    }
+
+    return workbook;
+}
+
+export async function toExcel(
+    jsonPathOrData: string | any,
+    outputExcelPath: string
+) {
+    let jsonData = jsonPathOrData;
+    if (typeof jsonPathOrData === "string") {
+        const fileContent = fs.readFileSync(jsonPathOrData, "utf-8");
+        jsonData = JSON.parse(fileContent);
+    }
+    await jsonToExcelID002(jsonData, outputExcelPath);
+    return { success: true, excelPath: outputExcelPath };
+}

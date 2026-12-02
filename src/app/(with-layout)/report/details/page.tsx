@@ -143,6 +143,14 @@ export default function Details() {
             return <MB001ExcelView activeFileName={report.json} />;
         }
 
+        if (upperName.includes("DR002") || upperName.includes("DEP_RAN")) {
+            return <DR002ExcelView activeFileName={report.json} />;
+        }
+
+        if (upperName.includes("ID002") || upperName.includes("INT_FRE_RAN")) {
+            return <ID002ExcelView activeFileName={report.json} />;
+        }
+
         switch (reportTypeName) {
             case "BD_L&A_BD001":
                 return <BD001ExcelView activeFileName={report.json} />;
