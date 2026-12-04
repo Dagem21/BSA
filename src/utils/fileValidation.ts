@@ -99,6 +99,16 @@ export async function validateTemplate(
                     );
                 });
                 if (found) EXPECTED_SHEET_NAME = found;
+            } else if (clean.includes("CQ001") || clean.includes("IF1CQ001")) {
+                const found = workbook.SheetNames.find((s) => {
+                    const sl = s.toLowerCase();
+                    return (
+                        sl.includes("con credit user file") ||
+                        sl.includes("cq001") ||
+                        sl.includes("if1cq001")
+                    );
+                });
+                if (found) EXPECTED_SHEET_NAME = found;
             }
         }
 
@@ -716,6 +726,20 @@ export async function validateTemplate(
                         isValid: false,
                         errorMessage:
                             "This is not the exact IFD001 Excel template file."
+                    };
+                }
+            } else if (cleanId.includes("CQ001") || cleanId.includes("IF1CQ001")) {
+                const isCQ001 =
+                    codeA1.includes("IF1CQ001") ||
+                    codeA1.includes("CQ001") ||
+                    EXPECTED_SHEET_NAME.toLowerCase().includes("con credit user file") ||
+                    getCellText("D3").toUpperCase().includes("CONVENTIONAL & DIGITAL CREDIT") ||
+                    getCellText("A5").toUpperCase().includes("CREDIT REPORTING INDICATOR");
+                if (!isCQ001) {
+                    return {
+                        isValid: false,
+                        errorMessage:
+                            "This is not the exact CQ001 Excel template file."
                     };
                 }
             }

@@ -270,6 +270,17 @@ export const jsonFormat = async (
         }
     }
 
+    // Build Total Deposits row (DR002_35690..DR002_35701, sum of 14 region header rows)
+    for (let c = 0; c < 12; c++) {
+        const codeStr = `DR002_${codeCounter}`;
+        codeCounter++;
+        let colSum = 0;
+        for (let regIndex = 0; regIndex < 14; regIndex++) {
+            colSum += grid[regIndex * 6][c];
+        }
+        valuesMap[codeStr] = colSum !== 0 ? String(colSum) : "0";
+    }
+
     return DR002Format(
         returnKey,
         instCode,

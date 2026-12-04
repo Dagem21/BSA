@@ -188,6 +188,53 @@ export function processRI003(worksheet: ExcelJS.Worksheet, options?: { instCode?
         }
     }
 
+    // Read Total Deposits row (Row 128 in RI003 template, Codes RI003_37718 to RI003_37735)
+    let totalDepositsRowIdx = startRowOffset + 112;
+    for (let r = startRowOffset + 112; r <= Math.min(worksheet.rowCount, startRowOffset + 118); r++) {
+        const row = worksheet.getRow(r);
+        const col1 = getDirectCellValue(row.getCell(1)).toLowerCase();
+        const col2 = getDirectCellValue(row.getCell(2)).toLowerCase();
+        if (col1.includes("total deposit") || col2.includes("total deposit")) {
+            totalDepositsRowIdx = r;
+            break;
+        }
+    }
+
+    const totalDepositsRow = worksheet.getRow(totalDepositsRowIdx);
+    for (let colIndex = 0; colIndex < 18; colIndex++) {
+        const codeStr = `RI003_${codeCounter}`;
+        codeCounter++;
+
+        const cell = totalDepositsRow.getCell(startCol + colIndex);
+        const rawCellVal = cell.value;
+        const isFormulaCell =
+            typeof rawCellVal === "object" &&
+            rawCellVal !== null &&
+            ("formula" in rawCellVal || "sharedFormula" in rawCellVal);
+        const cellVal = getDirectCellValue(cell);
+
+        let regColSum = 0;
+        for (let regIndex = 0; regIndex < 14; regIndex++) {
+            regColSum += parseNum(grid[regIndex * 8][colIndex]);
+        }
+
+        if (cellVal !== "" && !(isFormulaCell && cellVal === "0" && regColSum !== 0)) {
+            valuesMap[codeStr] = cellVal;
+        } else {
+            valuesMap[codeStr] = regColSum !== 0 ? String(regColSum) : "0";
+        }
+    }
+
+    // Check code-based cell list overrides (RI003_XXXXX in Col 1)
+    for (let r = 1; r <= worksheet.rowCount; r++) {
+        const row = worksheet.getRow(r);
+        const codeVal = getDirectCellValue(row.getCell(1));
+        const itemVal = getDirectCellValue(row.getCell(3)) || getDirectCellValue(row.getCell(2));
+        if (codeVal && codeVal.startsWith("RI003_") && itemVal) {
+            valuesMap[codeVal] = itemVal;
+        }
+    }
+
     return RI003Format("INT_FRE_SECRI003", instCode, finYear, startDate, endDate, valuesMap);
 }
 
@@ -246,4 +293,119 @@ export async function processRI003Report(
             error: error.message || "Failed to process RI003 report"
         };
     }
+}
+
+export async function jsonToExcelRI003(
+    jsonData: any,
+    outputExcelPath?: string
+): Promise<ExcelJS.Workbook> {
+    const workbook = new ExcelJS.Workbook();
+    const templateDir = path.join(process.cwd(), "templates");
+    const filePath = path.join(templateDir, "RI003.xlsx");
+
+    if (fs.existsSync(filePath)) {
+        await workbook.xlsx.readFile(filePath);
+    } else {
+        throw new Error(`Template not found at ${filePath}`);
+    }
+
+    const worksheet =
+        workbook.getWorksheet("Interest Free Deposit by sector") ||
+        workbook.getWorksheet("INT_FRE_SECRI003") ||
+        workbook.getWorksheet("RI003") ||
+        workbook.worksheets[0];
+
+    if (!worksheet) {
+        throw new Error("Invalid RI003 template: worksheet not found.");
+    }
+
+    worksheet.getCell("C8").value = jsonData?.InstCode || "0000001";
+    worksheet.getCell("C9").value = jsonData?.FinYear || new Date().getFullYear();
+    worksheet.getCell("C10").value = formatIsoString(jsonData?.StartDate);
+    worksheet.getCell("C11").value = formatIsoString(jsonData?.EndDate);
+
+    const itemsMap = new Map<string, string>();
+    if (Array.isArray(jsonData?.ReturnItemsList)) {
+        for (const item of jsonData.ReturnItemsList) {
+            if (item && item.Code) {
+                itemsMap.set(item.Code, item.Value);
+            }
+        }
+    }
+
+    const safeSet = (cell: ExcelJS.Cell, valStr: string | undefined): number => {
+        const raw =
+            valStr !== undefined && valStr !== null ? String(valStr).trim() : "0";
+        const num = parseFloat(raw.replace(/,/g, ""));
+        const finalVal = isNaN(num) ? 0 : num;
+        if (cell.formula) {
+            cell.value = { formula: cell.formula, result: finalVal };
+        } else if (typeof cell.value === "object" && cell.value !== null) {
+            cell.value = { ...(cell.value as any), result: finalVal };
+        } else {
+            cell.value = finalVal;
+        }
+        return finalVal;
+    };
+
+    let codeCounter = 35702;
+    const totalColSums: number[] = Array(18).fill(0);
+
+    // Rows 16..127 (14 regions x 8 sub-rows)
+    for (let regIndex = 0; regIndex < 14; regIndex++) {
+        const startRow = 16 + regIndex * 8;
+        for (let subRowIndex = 0; subRowIndex < 8; subRowIndex++) {
+            const excelRowIndex = startRow + subRowIndex;
+            const row = worksheet.getRow(excelRowIndex);
+            for (let colIndex = 0; colIndex < 18; colIndex++) {
+                const excelColIndex = 3 + colIndex;
+                const codeStr = `RI003_${codeCounter}`;
+                codeCounter++;
+                const val = safeSet(row.getCell(excelColIndex), itemsMap.get(codeStr));
+                if (subRowIndex === 0) {
+                    totalColSums[colIndex] += val;
+                }
+            }
+        }
+    }
+
+    // Row 128 (Total Deposits Row, Codes RI003_37718 to RI003_37735)
+    const totalRow = worksheet.getRow(128);
+    for (let colIndex = 0; colIndex < 18; colIndex++) {
+        const excelColIndex = 3 + colIndex;
+        const codeStr = `RI003_${codeCounter}`;
+        codeCounter++;
+        const explicitTotal = itemsMap.get(codeStr);
+        safeSet(
+            totalRow.getCell(excelColIndex),
+            explicitTotal !== undefined && explicitTotal !== ""
+                ? explicitTotal
+                : String(totalColSums[colIndex])
+        );
+    }
+
+    workbook.calcProperties.fullCalcOnLoad = true;
+
+    if (outputExcelPath) {
+        const excelDir = path.dirname(outputExcelPath);
+        if (!fs.existsSync(excelDir)) {
+            fs.mkdirSync(excelDir, { recursive: true });
+        }
+        await workbook.xlsx.writeFile(outputExcelPath);
+    }
+
+    return workbook;
+}
+
+export async function toExcel(
+    jsonPathOrData: string | any,
+    outputExcelPath: string
+) {
+    let jsonData = jsonPathOrData;
+    if (typeof jsonPathOrData === "string") {
+        const fileContent = fs.readFileSync(jsonPathOrData, "utf-8");
+        jsonData = JSON.parse(fileContent);
+    }
+    await jsonToExcelRI003(jsonData, outputExcelPath);
+    return { success: true, excelPath: outputExcelPath };
 }

@@ -82,6 +82,20 @@ export const DR002Format = (
         });
     });
 
+    // Total Deposits row (Row 101 in Excel, Codes DR002_35690 to DR002_35701)
+    DR002_METRIC_DESCRIPTIONS.forEach((metricDesc) => {
+        const codeStr = `DR002_${codeCounter}`;
+        codeCounter++;
+
+        returnItemsList.push({
+            Code: codeStr,
+            Value: fmt(valuesMap[codeStr]),
+            _description: `Total Deposits_${metricDesc}`,
+            _dataType: "NUMERIC",
+            _required: false
+        });
+    });
+
     return {
         ReturnKey: returnKey,
         InstCode: instCode,

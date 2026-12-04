@@ -38,6 +38,12 @@ export async function generateExcelFromJson(
         const buf = await wb.xlsx.writeBuffer();
         return Buffer.from(buf);
     }
+    if (returnKey.includes("CQ001") || returnKey.includes("IF1CQ001")) {
+        const { jsonToExcelCQ001 } = await import("./services/CQ001/CQ001");
+        const wb = await jsonToExcelCQ001(jsonData, outputExcelPath);
+        const buf = await wb.xlsx.writeBuffer();
+        return Buffer.from(buf);
+    }
     if (returnKey.includes("MB001")) {
         const { jsonToExcelMB001 } = await import("./services/MB001/MB001");
         const wb = await jsonToExcelMB001(jsonData, outputExcelPath);
@@ -56,9 +62,21 @@ export async function generateExcelFromJson(
         const buf = await wb.xlsx.writeBuffer();
         return Buffer.from(buf);
     }
+    if (returnKey.includes("DS003") || returnKey.includes("DEP_SEC")) {
+        const { jsonToExcelDS003 } = await import("./services/DS003/DS003");
+        const wb = await jsonToExcelDS003(jsonData, outputExcelPath);
+        const buf = await wb.xlsx.writeBuffer();
+        return Buffer.from(buf);
+    }
     if (returnKey.includes("ID002") || returnKey.includes("INT_FRE_RAN")) {
         const { jsonToExcelID002 } = await import("./services/ID002/ID002");
         const wb = await jsonToExcelID002(jsonData, outputExcelPath);
+        const buf = await wb.xlsx.writeBuffer();
+        return Buffer.from(buf);
+    }
+    if (returnKey.includes("RI003") || returnKey.includes("INT_FRE_SEC")) {
+        const { jsonToExcelRI003 } = await import("./services/RI003/RI003");
+        const wb = await jsonToExcelRI003(jsonData, outputExcelPath);
         const buf = await wb.xlsx.writeBuffer();
         return Buffer.from(buf);
     }

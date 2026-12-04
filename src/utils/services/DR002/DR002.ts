@@ -188,6 +188,43 @@ export function processDR002(worksheet: ExcelJS.Worksheet, options?: { instCode?
         }
     }
 
+    // Read Total Deposits row (Row 101 in DR002 template, Codes DR002_35690 to DR002_35701)
+    let totalDepositsRowIdx = startRowOffset + 84;
+    for (let r = startRowOffset + 84; r <= Math.min(worksheet.rowCount, startRowOffset + 90); r++) {
+        const row = worksheet.getRow(r);
+        const col1 = getDirectCellValue(row.getCell(1)).toLowerCase();
+        const col2 = getDirectCellValue(row.getCell(2)).toLowerCase();
+        if (col1.includes("total deposit") || col2.includes("total deposit")) {
+            totalDepositsRowIdx = r;
+            break;
+        }
+    }
+
+    const totalDepositsRow = worksheet.getRow(totalDepositsRowIdx);
+    for (let colIndex = 0; colIndex < 12; colIndex++) {
+        const codeStr = `DR002_${codeCounter}`;
+        codeCounter++;
+
+        const cell = totalDepositsRow.getCell(startCol + colIndex);
+        const rawCellVal = cell.value;
+        const isFormulaCell =
+            typeof rawCellVal === "object" &&
+            rawCellVal !== null &&
+            ("formula" in rawCellVal || "sharedFormula" in rawCellVal);
+        const cellVal = getDirectCellValue(cell);
+
+        let regColSum = 0;
+        for (let regIndex = 0; regIndex < 14; regIndex++) {
+            regColSum += parseNum(grid[regIndex * 6][colIndex]);
+        }
+
+        if (cellVal !== "" && !(isFormulaCell && cellVal === "0" && regColSum !== 0)) {
+            valuesMap[codeStr] = cellVal;
+        } else {
+            valuesMap[codeStr] = regColSum !== 0 ? String(regColSum) : "0";
+        }
+    }
+
     // Check code-based cell list overrides (DR002_XXXXX in Col 1)
     for (let r = 1; r <= worksheet.rowCount; r++) {
         const row = worksheet.getRow(r);
@@ -255,7 +292,7 @@ export async function processDR002Report(
             success: true,
             jsonPath: outputJsonPath,
             excelPath: outputExcelPath,
-            itemCount: 1008
+            itemCount: 1020
         };
     } catch (err: any) {
         console.error("Error in processDR002Report:", err);
@@ -340,11 +377,19 @@ export async function jsonToExcelDR002(
         }
     }
 
-    // Row 101 (Total Deposits Row)
+    // Row 101 (Total Deposits Row, Codes DR002_35690 to DR002_35701)
     const totalRow = worksheet.getRow(101);
     for (let colIndex = 0; colIndex < 12; colIndex++) {
         const excelColIndex = 3 + colIndex;
-        safeSet(totalRow.getCell(excelColIndex), String(totalColSums[colIndex]));
+        const codeStr = `DR002_${codeCounter}`;
+        codeCounter++;
+        const explicitTotal = itemsMap.get(codeStr);
+        safeSet(
+            totalRow.getCell(excelColIndex),
+            explicitTotal !== undefined && explicitTotal !== ""
+                ? explicitTotal
+                : String(totalColSums[colIndex])
+        );
     }
 
     workbook.calcProperties.fullCalcOnLoad = true;

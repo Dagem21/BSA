@@ -163,17 +163,22 @@ export function DS003ExcelView({
     const addisTotalAcc = getItemValue("DS003_33169");
 
     let totalDepositAmtAll = 0;
-    let codeStart = 33152;
-
-    DS003_REGIONS.forEach((_, regIdx) => {
-        const headTotalAmtCode = `DS003_${codeStart + regIdx * 108 + 15}`;
-        const amtVal = parseFloat((getItemValue(headTotalAmtCode) || "0").replace(/,/g, ""));
-        if (!isNaN(amtVal)) totalDepositAmtAll += amtVal;
-    });
+    const explicitGrandTotalAmt = returnItemsMap["DS003_34679"];
+    if (explicitGrandTotalAmt !== undefined && explicitGrandTotalAmt !== "") {
+        const parsed = parseFloat(explicitGrandTotalAmt.replace(/,/g, ""));
+        totalDepositAmtAll = isNaN(parsed) ? 0 : parsed;
+    } else {
+        let codeStart = 33152;
+        DS003_REGIONS.forEach((_, regIdx) => {
+            const headTotalAmtCode = `DS003_${codeStart + regIdx * 108 + 15}`;
+            const amtVal = parseFloat((getItemValue(headTotalAmtCode) || "0").replace(/,/g, ""));
+            if (!isNaN(amtVal)) totalDepositAmtAll += amtVal;
+        });
+    }
 
     // Build Table Grid Data
     let globalCodeCounter = 33152;
-    let excelRowIndex = 14;
+    let excelRowIndex = 16;
 
     const tableRows: Array<{
         region: string;
@@ -235,11 +240,48 @@ export function DS003ExcelView({
         });
     });
 
+    const totalDepositItems: Array<{
+        code: string;
+        val: string;
+        colLetter: string;
+        cellRef: string;
+        desc: string;
+        isInteger: boolean;
+    }> = [];
+    DS003_METRIC_DESCRIPTIONS.forEach((metricDesc, colIdx) => {
+        const codeStr = `DS003_${globalCodeCounter}`;
+        globalCodeCounter++;
+        const val = getItemValue(codeStr);
+        const colLetter = String.fromCharCode(67 + colIdx);
+        totalDepositItems.push({
+            code: codeStr,
+            val,
+            colLetter,
+            cellRef: `${colLetter}${excelRowIndex}`,
+            desc: metricDesc,
+            isInteger: colIdx % 3 !== 0
+        });
+    });
+
+    const totalDepositRow = {
+        region: "Total Deposits",
+        subRowLabel: "Total Deposits",
+        isHeadRow: true,
+        excelRow: excelRowIndex,
+        items: totalDepositItems
+    };
+
     const filteredRows = tableRows.filter((r) => {
         const matchesRegion = selectedRegionFilter === "ALL" || r.region === selectedRegionFilter;
         const matchesQuery = r.subRowLabel.toLowerCase().includes(searchQuery.toLowerCase());
         return matchesRegion && matchesQuery;
     });
+
+    const showTotalDepositRow =
+        (selectedRegionFilter === "ALL" ||
+            selectedRegionFilter === "Total Deposits") &&
+        (searchQuery.trim() === "" ||
+            "total deposits".includes(searchQuery.trim().toLowerCase()));
 
     return (
         <div className="flex flex-col gap-6">
@@ -420,6 +462,7 @@ export function DS003ExcelView({
                                         📍 {reg}
                                     </option>
                                 ))}
+                                <option value="Total Deposits">💰 Total Deposits (Row 100)</option>
                             </select>
 
                             <input
@@ -433,9 +476,9 @@ export function DS003ExcelView({
                     </div>
 
                     {/* Interactive Excel Spreadsheet Grid */}
-                    <div className="overflow-x-auto rounded-lg border border-stroke dark:border-dark-3">
+                    <div className="max-h-[650px] overflow-auto rounded-lg border border-stroke dark:border-dark-3">
                         <table className="w-full border-collapse text-left text-xs font-normal">
-                            <thead>
+                            <thead className="sticky top-0 z-20 bg-white dark:bg-gray-dark">
                                 <tr className="border-b border-stroke bg-gray-100 text-center font-mono text-[11px] font-semibold text-gray-600 dark:border-dark-3 dark:bg-dark-2 dark:text-gray-300">
                                     <th className="w-10 border-r border-stroke py-1.5 dark:border-dark-3"></th>
                                     <th className="min-w-[180px] border-r border-stroke py-1.5 text-left pl-3 dark:border-dark-3">
@@ -533,6 +576,43 @@ export function DS003ExcelView({
                                     </tr>
                                 ))}
                             </tbody>
+                            {showTotalDepositRow && (
+                                <tfoot className="sticky bottom-0 z-20 bg-emerald-100 dark:bg-emerald-950">
+                                    <tr className="border-t-2 border-emerald-500 bg-emerald-100 font-bold text-dark shadow-inner dark:bg-emerald-950 dark:text-white">
+                                        <td className="border-r border-stroke bg-emerald-200 p-2 text-center font-mono text-[11px] font-bold text-emerald-900 dark:border-dark-3 dark:bg-emerald-900 dark:text-emerald-200">
+                                            {totalDepositRow.excelRow}
+                                        </td>
+                                        <td className="border-r border-stroke bg-emerald-100 p-2 font-bold text-emerald-950 dark:border-dark-3 dark:bg-emerald-950 dark:text-emerald-100">
+                                            {totalDepositRow.subRowLabel}
+                                        </td>
+                                        {totalDepositRow.items.map((item) => {
+                                            const isSelected = selectedCell?.code === item.code;
+                                            return (
+                                                <td
+                                                    key={item.code}
+                                                    onClick={() =>
+                                                        setSelectedCell({
+                                                            cellRef: item.cellRef,
+                                                            code: item.code,
+                                                            rowDesc: totalDepositRow.subRowLabel,
+                                                            metricDesc: item.desc,
+                                                            value: item.val
+                                                        })
+                                                    }
+                                                    className={cn(
+                                                        "cursor-pointer border-r border-stroke p-2 text-right font-mono transition dark:border-dark-3",
+                                                        isSelected
+                                                            ? "bg-emerald-200 font-bold text-emerald-950 ring-2 ring-emerald-500 ring-inset dark:bg-emerald-800 dark:text-white"
+                                                            : "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100"
+                                                    )}
+                                                >
+                                                    {formatNum(item.val, item.isInteger)}
+                                                </td>
+                                            );
+                                        })}
+                                    </tr>
+                                </tfoot>
+                            )}
                         </table>
                     </div>
                 </div>
@@ -542,7 +622,7 @@ export function DS003ExcelView({
                     <div className="mb-4 flex items-center justify-between">
                         <h2 className="text-lg font-bold text-dark dark:text-white">
                             Raw JSON Payload (
-                            {reportData?.ReturnItemsList?.length || 1512} items)
+                            {reportData?.ReturnItemsList?.length || 1530} items)
                         </h2>
                         <button
                             onClick={() => {

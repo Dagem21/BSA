@@ -309,6 +309,17 @@ export const jsonFormat = async (
         }
     }
 
+    // Total Deposits row (Codes ID002_39080..ID002_39091) - sum of all 14 regional header rows
+    for (let colIndex = 0; colIndex < 12; colIndex++) {
+        const codeStr = `ID002_${codeCounter}`;
+        codeCounter++;
+        let totalVal = 0;
+        for (let regIndex = 0; regIndex < 14; regIndex++) {
+            totalVal += grid[regIndex * 8][colIndex];
+        }
+        valuesMap[codeStr] = totalVal !== 0 ? String(totalVal) : "0";
+    }
+
     return ID002Format(
         returnKey,
         instCode,

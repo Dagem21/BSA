@@ -190,6 +190,9 @@ export default function StandaloneConverterPage() {
                             <option value="MCR5C001">
                                 MCR5C001 — Capital Requirement for Market Commodity Risk (5C001)
                             </option>
+                            <option value="IF1CQ001">
+                                IF1CQ001 — Conventional &amp; Digital Credit Regulatory Return (CQ001)
+                            </option>
                         </select>
                     </div>
 

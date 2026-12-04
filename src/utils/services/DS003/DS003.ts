@@ -187,6 +187,43 @@ export function processDS003(worksheet: ExcelJS.Worksheet, options?: { instCode?
         }
     }
 
+    // Read Total Deposits row (Row 100 in DS003 template, Codes DS003_34664 to DS003_34681)
+    let totalDepositsRowIdx = startRowOffset + 84;
+    for (let r = startRowOffset + 84; r <= Math.min(worksheet.rowCount, startRowOffset + 90); r++) {
+        const row = worksheet.getRow(r);
+        const col1 = getDirectCellValue(row.getCell(1)).toLowerCase();
+        const col2 = getDirectCellValue(row.getCell(2)).toLowerCase();
+        if (col1.includes("total deposit") || col2.includes("total deposit")) {
+            totalDepositsRowIdx = r;
+            break;
+        }
+    }
+
+    const totalDepositsRow = worksheet.getRow(totalDepositsRowIdx);
+    for (let colIndex = 0; colIndex < 18; colIndex++) {
+        const codeStr = `DS003_${codeCounter}`;
+        codeCounter++;
+
+        const cell = totalDepositsRow.getCell(startCol + colIndex);
+        const rawCellVal = cell.value;
+        const isFormulaCell =
+            typeof rawCellVal === "object" &&
+            rawCellVal !== null &&
+            ("formula" in rawCellVal || "sharedFormula" in rawCellVal);
+        const cellVal = getDirectCellValue(cell);
+
+        let regColSum = 0;
+        for (let regIndex = 0; regIndex < 14; regIndex++) {
+            regColSum += parseNum(grid[regIndex * 6][colIndex]);
+        }
+
+        if (cellVal !== "" && !(isFormulaCell && cellVal === "0" && regColSum !== 0)) {
+            valuesMap[codeStr] = cellVal;
+        } else {
+            valuesMap[codeStr] = regColSum !== 0 ? String(regColSum) : "0";
+        }
+    }
+
     // Check code-based cell list overrides (DS003_XXXXX in Col 1)
     for (let r = 1; r <= worksheet.rowCount; r++) {
         const row = worksheet.getRow(r);
@@ -254,7 +291,7 @@ export async function processDS003Report(
             success: true,
             jsonPath: outputJsonPath,
             excelPath: outputExcelPath,
-            itemCount: 1512
+            itemCount: 1530
         };
     } catch (err: any) {
         console.error("Error in processDS003Report:", err);
@@ -263,4 +300,106 @@ export async function processDS003Report(
             error: err.message || "Failed to process DS003 report format."
         };
     }
+}
+
+export async function jsonToExcelDS003(
+    jsonData: any,
+    outputExcelPath?: string
+): Promise<ExcelJS.Workbook> {
+    const workbook = new ExcelJS.Workbook();
+    const templateDir = path.join(process.cwd(), "templates");
+    const filePath = path.join(templateDir, "DS003.xlsx");
+
+    if (fs.existsSync(filePath)) {
+        await workbook.xlsx.readFile(filePath);
+    } else {
+        throw new Error(`Template not found at ${filePath}`);
+    }
+
+    const worksheet =
+        workbook.getWorksheet("Deposit by sector and region") ||
+        workbook.getWorksheet("DEP_SEC&REG_DS003") ||
+        workbook.getWorksheet("DS003") ||
+        workbook.worksheets[0];
+
+    if (!worksheet) {
+        throw new Error("Invalid DS003 template: worksheet not found.");
+    }
+
+    worksheet.getCell("C8").value = jsonData?.InstCode || "0000001";
+    worksheet.getCell("C9").value = jsonData?.FinYear || new Date().getFullYear();
+    worksheet.getCell("C10").value = formatIsoString(jsonData?.StartDate);
+    worksheet.getCell("C11").value = formatIsoString(jsonData?.EndDate);
+
+    const itemsMap = new Map<string, string>();
+    if (Array.isArray(jsonData?.ReturnItemsList)) {
+        for (const item of jsonData.ReturnItemsList) {
+            if (item && item.Code) {
+                itemsMap.set(item.Code, item.Value);
+            }
+        }
+    }
+
+    const safeSet = (cell: ExcelJS.Cell, valStr: string | undefined): number => {
+        const raw =
+            valStr !== undefined && valStr !== null ? String(valStr).trim() : "0";
+        const num = parseFloat(raw.replace(/,/g, ""));
+        const finalVal = isNaN(num) ? 0 : num;
+        if (cell.formula) {
+            cell.value = { formula: cell.formula, result: finalVal };
+        } else if (typeof cell.value === "object" && cell.value !== null) {
+            cell.value = { ...(cell.value as any), result: finalVal };
+        } else {
+            cell.value = finalVal;
+        }
+        return finalVal;
+    };
+
+    let codeCounter = 33152;
+    const totalColSums: number[] = Array(18).fill(0);
+
+    // Rows 16..99 (14 regions x 6 sub-rows)
+    for (let regIndex = 0; regIndex < 14; regIndex++) {
+        const startRow = 16 + regIndex * 6;
+        for (let subRowIndex = 0; subRowIndex < 6; subRowIndex++) {
+            const excelRowIndex = startRow + subRowIndex;
+            const row = worksheet.getRow(excelRowIndex);
+            for (let colIndex = 0; colIndex < 18; colIndex++) {
+                const excelColIndex = 3 + colIndex;
+                const codeStr = `DS003_${codeCounter}`;
+                codeCounter++;
+                const val = safeSet(row.getCell(excelColIndex), itemsMap.get(codeStr));
+                if (subRowIndex === 0) {
+                    totalColSums[colIndex] += val;
+                }
+            }
+        }
+    }
+
+    // Row 100 (Total Deposits Row, Codes DS003_34664 to DS003_34681)
+    const totalRow = worksheet.getRow(100);
+    for (let colIndex = 0; colIndex < 18; colIndex++) {
+        const excelColIndex = 3 + colIndex;
+        const codeStr = `DS003_${codeCounter}`;
+        codeCounter++;
+        const explicitTotal = itemsMap.get(codeStr);
+        safeSet(
+            totalRow.getCell(excelColIndex),
+            explicitTotal !== undefined && explicitTotal !== ""
+                ? explicitTotal
+                : String(totalColSums[colIndex])
+        );
+    }
+
+    workbook.calcProperties.fullCalcOnLoad = true;
+
+    if (outputExcelPath) {
+        const excelDir = path.dirname(outputExcelPath);
+        if (!fs.existsSync(excelDir)) {
+            fs.mkdirSync(excelDir, { recursive: true });
+        }
+        await workbook.xlsx.writeFile(outputExcelPath);
+    }
+
+    return workbook;
 }

@@ -95,6 +95,20 @@ export const RI003Format = (
         });
     });
 
+    // Total Deposits row (Row 128 in Excel, Codes RI003_37718 to RI003_37735)
+    RI003_METRIC_DESCRIPTIONS.forEach((metricDesc) => {
+        const codeStr = `RI003_${codeCounter}`;
+        codeCounter++;
+
+        returnItemsList.push({
+            Code: codeStr,
+            Value: fmt(valuesMap[codeStr]),
+            _description: `Total Deposits_${metricDesc}`,
+            _dataType: "NUMERIC",
+            _required: false
+        });
+    });
+
     return {
         ReturnKey: returnKey,
         InstCode: instCode,

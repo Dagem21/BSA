@@ -188,6 +188,53 @@ export function processID002(worksheet: ExcelJS.Worksheet, options?: { instCode?
         }
     }
 
+    // Read Total Deposits row (Row 129 in ID002 template, Codes ID002_39080 to ID002_39091)
+    let totalDepositsRowIdx = startRowOffset + 112;
+    for (let r = startRowOffset + 112; r <= Math.min(worksheet.rowCount, startRowOffset + 118); r++) {
+        const row = worksheet.getRow(r);
+        const col1 = getDirectCellValue(row.getCell(1)).toLowerCase();
+        const col2 = getDirectCellValue(row.getCell(2)).toLowerCase();
+        if (col1.includes("total deposit") || col2.includes("total deposit")) {
+            totalDepositsRowIdx = r;
+            break;
+        }
+    }
+
+    const totalDepositsRow = worksheet.getRow(totalDepositsRowIdx);
+    for (let colIndex = 0; colIndex < 12; colIndex++) {
+        const codeStr = `ID002_${codeCounter}`;
+        codeCounter++;
+
+        const cell = totalDepositsRow.getCell(startCol + colIndex);
+        const rawCellVal = cell.value;
+        const isFormulaCell =
+            typeof rawCellVal === "object" &&
+            rawCellVal !== null &&
+            ("formula" in rawCellVal || "sharedFormula" in rawCellVal);
+        const cellVal = getDirectCellValue(cell);
+
+        let regColSum = 0;
+        for (let regIndex = 0; regIndex < 14; regIndex++) {
+            regColSum += parseNum(grid[regIndex * 8][colIndex]);
+        }
+
+        if (cellVal !== "" && !(isFormulaCell && cellVal === "0" && regColSum !== 0)) {
+            valuesMap[codeStr] = cellVal;
+        } else {
+            valuesMap[codeStr] = regColSum !== 0 ? String(regColSum) : "0";
+        }
+    }
+
+    // Check code-based cell list overrides (ID002_XXXXX in Col 1)
+    for (let r = 1; r <= worksheet.rowCount; r++) {
+        const row = worksheet.getRow(r);
+        const codeVal = getDirectCellValue(row.getCell(1));
+        const itemVal = getDirectCellValue(row.getCell(3)) || getDirectCellValue(row.getCell(2));
+        if (codeVal && codeVal.startsWith("ID002_") && itemVal) {
+            valuesMap[codeVal] = itemVal;
+        }
+    }
+
     return ID002Format("INT_FRE_RANID002", instCode, finYear, startDate, endDate, valuesMap);
 }
 
@@ -322,11 +369,19 @@ export async function jsonToExcelID002(
         }
     }
 
-    // Row 129 (Total Deposits Row)
+    // Row 129 (Total Deposits Row, Codes ID002_39080 to ID002_39091)
     const totalRow = worksheet.getRow(129);
     for (let colIndex = 0; colIndex < 12; colIndex++) {
         const excelColIndex = 3 + colIndex;
-        safeSet(totalRow.getCell(excelColIndex), String(totalColSums[colIndex]));
+        const codeStr = `ID002_${codeCounter}`;
+        codeCounter++;
+        const explicitTotal = itemsMap.get(codeStr);
+        safeSet(
+            totalRow.getCell(excelColIndex),
+            explicitTotal !== undefined && explicitTotal !== ""
+                ? explicitTotal
+                : String(totalColSums[colIndex])
+        );
     }
 
     workbook.calcProperties.fullCalcOnLoad = true;

@@ -50,7 +50,7 @@ export function RI003ExcelView({
         metricDesc: string;
         value: string;
     } | null>({
-        cellRef: "C15",
+        cellRef: "C16",
         code: "RI003_35702",
         rowDesc: "Addis Ababa",
         metricDesc: "Pub. Enterprise_Amount",
@@ -165,7 +165,7 @@ export function RI003ExcelView({
         }).format(count);
     };
 
-    // Calculate Summary Metrics across 14 regions
+    // Calculate Summary Metrics across 14 regions (or explicit Total Deposits row RI003_37733..37735)
     const kpiSummary = React.useMemo(() => {
         let totalDepositAmount = 0;
         let totalDepositors = 0;
@@ -192,6 +192,14 @@ export function RI003ExcelView({
             }
         });
 
+        const explicitTotalAmt = getItemVal("RI003_37733");
+        const explicitTotalDep = getItemVal("RI003_37734");
+        const explicitTotalAcc = getItemVal("RI003_37735");
+
+        if (explicitTotalAmt !== "") totalDepositAmount = parseNum("RI003_37733");
+        if (explicitTotalDep !== "") totalDepositors = parseNum("RI003_37734");
+        if (explicitTotalAcc !== "") totalAccounts = parseNum("RI003_37735");
+
         return {
             totalDepositAmount,
             totalDepositors,
@@ -199,6 +207,19 @@ export function RI003ExcelView({
             addisAbabaAmount
         };
     }, [itemsMap]);
+
+    const showTotalDepositRow = React.useMemo(() => {
+        const regionMatch =
+            selectedRegionFilter === "ALL" ||
+            selectedRegionFilter === "Total Deposits";
+        if (!regionMatch) return false;
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return true;
+        if ("total deposits".includes(q)) return true;
+        return Array.from({ length: 18 }).some((_, c) =>
+            `ri003_${37718 + c}`.includes(q)
+        );
+    }, [selectedRegionFilter, searchQuery]);
 
     return (
         <div className="w-full bg-slate-900 text-slate-100 rounded-xl shadow-2xl border border-slate-800 overflow-hidden font-sans">
@@ -347,6 +368,7 @@ export function RI003ExcelView({
                                     {reg}
                                 </option>
                             ))}
+                            <option value="Total Deposits">Total Deposits (Row 128)</option>
                         </select>
                     </div>
 
@@ -373,10 +395,13 @@ export function RI003ExcelView({
                     </pre>
                 </div>
             ) : (
-                <div className="overflow-x-auto max-h-[750px] relative">
+                <div className="overflow-auto max-h-[650px] relative">
                     <table className="w-full text-xs text-left border-collapse">
                         <thead className="text-[11px] uppercase bg-slate-950 text-slate-300 sticky top-0 z-20 shadow-md border-b border-slate-800">
                             <tr>
+                                <th rowSpan={2} className="px-3 py-3 border-r border-slate-800 bg-slate-950 text-center text-slate-400 w-10">
+                                    #
+                                </th>
                                 <th rowSpan={2} className="px-4 py-3 border-r border-slate-800 bg-slate-950 sticky left-0 z-30 min-w-[200px]">
                                     Region / Category
                                 </th>
@@ -471,6 +496,11 @@ export function RI003ExcelView({
                                                             : "bg-slate-900/20"
                                                     )}
                                                 >
+                                                    {/* Excel Row # */}
+                                                    <td className="px-3 py-2 border-r border-slate-800 bg-slate-950 text-center text-[11px] font-semibold text-slate-500">
+                                                        {16 + regIdx * 8 + subRowIdx}
+                                                    </td>
+
                                                     {/* Row Title */}
                                                     <td className="px-4 py-2 border-r border-slate-800 sticky left-0 z-10 bg-slate-900 text-slate-200 font-sans font-medium whitespace-nowrap">
                                                         <div className="flex items-center gap-2">
@@ -488,7 +518,8 @@ export function RI003ExcelView({
                                                         const itemCode = `RI003_${rowCodeOffset + colIdx}`;
                                                         const valStr = getItemVal(itemCode);
                                                         const numVal = parseNum(itemCode);
-                                                        const cellRef = `C${15 + regIdx * 8 + subRowIdx}`;
+                                                        const colLetter = String.fromCharCode(67 + colIdx);
+                                                        const cellRef = `${colLetter}${16 + regIdx * 8 + subRowIdx}`;
 
                                                         const isSelected = selectedCell?.code === itemCode;
                                                         const isTotalCol = colIdx >= 15;
@@ -528,13 +559,64 @@ export function RI003ExcelView({
                                 );
                             })}
                         </tbody>
+
+                        {showTotalDepositRow && (
+                            <tfoot className="sticky bottom-0 z-20 bg-teal-950 font-mono">
+                                <tr className="border-t-2 border-teal-500 bg-teal-950 font-bold text-teal-100 shadow-inner">
+                                    <td className="px-3 py-2.5 border-r border-teal-800/70 bg-teal-900 text-center text-[11px] font-bold text-teal-200">
+                                        128
+                                    </td>
+                                    <td className="px-4 py-2.5 border-r border-teal-800/70 sticky left-0 z-30 bg-teal-950 text-teal-200 font-sans font-bold whitespace-nowrap">
+                                        Total Deposits
+                                    </td>
+                                    {RI003_METRIC_DESCRIPTIONS.map((metricDesc, colIdx) => {
+                                        const itemCode = `RI003_${37718 + colIdx}`;
+                                        const valStr = getItemVal(itemCode);
+                                        const numVal = parseNum(itemCode);
+                                        const colLetter = String.fromCharCode(67 + colIdx);
+                                        const cellRef = `${colLetter}128`;
+                                        const isSelected = selectedCell?.code === itemCode;
+                                        const isTotalCol = colIdx >= 15;
+
+                                        return (
+                                            <td
+                                                key={itemCode}
+                                                onClick={() =>
+                                                    setSelectedCell({
+                                                        cellRef,
+                                                        code: itemCode,
+                                                        rowDesc: "Total Deposits",
+                                                        metricDesc,
+                                                        value: valStr || "0"
+                                                    })
+                                                }
+                                                className={cn(
+                                                    "px-3 py-2.5 text-right border-r border-teal-800/70 cursor-pointer select-none transition-all text-[11px]",
+                                                    isSelected
+                                                        ? "ring-2 ring-teal-400 bg-teal-800 text-white z-10"
+                                                        : isTotalCol
+                                                          ? "bg-teal-900/80 font-bold text-amber-300"
+                                                          : "bg-teal-950 text-teal-100"
+                                                )}
+                                            >
+                                                {valStr
+                                                    ? colIdx % 3 === 0
+                                                        ? formatCurr(numVal)
+                                                        : formatCount(numVal)
+                                                    : "-"}
+                                            </td>
+                                        );
+                                    })}
+                                </tr>
+                            </tfoot>
+                        )}
                     </table>
                 </div>
             )}
 
             {/* Footer Summary */}
             <div className="bg-slate-950 px-6 py-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                <span>Showing 14 Regions × 8 Sub-rows = 112 Data Rows (2,016 Return Items)</span>
+                <span>Showing 14 Regions × 8 Sub-rows + Total Deposits = 113 Data Rows (2,034 Return Items)</span>
                 <span>Template: <strong className="text-teal-400 font-mono">RI003</strong></span>
             </div>
         </div>
