@@ -55,6 +55,7 @@ import { DF001ExcelView } from "@/components/ReportViews/df001-excel-view";
 import { C5001ExcelView } from "@/components/ReportViews/c5001-excel-view";
 import { IFD001ExcelView } from "@/components/ReportViews/ifd001-excel-view";
 import { CQ001ExcelView } from "@/components/ReportViews/cq001-excel-view";
+import { N001ExcelView } from "@/components/ReportViews/n001-excel-view";
 
 export default function Details() {
     const searchParams = useSearchParams();
@@ -162,6 +163,13 @@ export default function Details() {
 
         if (upperName.includes("CQ001") || upperName.includes("IF1CQ001")) {
             return <CQ001ExcelView activeFileName={report.json} />;
+        }
+
+        if (
+            upperName.includes("TXN001") ||
+            /(?:^|[^A-Z0-9])N001(?:[^A-Z0-9]|$)/.test(upperName)
+        ) {
+            return <N001ExcelView activeFileName={report.json} />;
         }
 
         switch (reportTypeName) {
@@ -281,6 +289,11 @@ export default function Details() {
             case "IF1CQ001 CQ001":
             case "CQ001 CQ001":
                 return <CQ001ExcelView activeFileName={report.json} />;
+            case "TXN001":
+            case "N001":
+            case "TXN001 N001":
+            case "N001 N001":
+                return <N001ExcelView activeFileName={report.json} />;
             default:
                 return (
                     <>

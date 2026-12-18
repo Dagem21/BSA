@@ -109,6 +109,19 @@ export async function validateTemplate(
                     );
                 });
                 if (found) EXPECTED_SHEET_NAME = found;
+            } else if (
+                clean.includes("TXN001") ||
+                /(?:^|[^A-Z0-9])N001(?:[^A-Z0-9]|$)/.test(clean)
+            ) {
+                const found = workbook.SheetNames.find((s) => {
+                    const sl = s.toLowerCase();
+                    return (
+                        sl.includes("transaction user file") ||
+                        sl.includes("txn001") ||
+                        /(?:^|[^a-z0-9])n001(?:[^a-z0-9]|$)/.test(sl)
+                    );
+                });
+                if (found) EXPECTED_SHEET_NAME = found;
             }
         }
 
@@ -391,6 +404,8 @@ export async function validateTemplate(
             } else if (cleanId.includes("SRR")) {
                 const isSRR =
                     codeA1.includes("SRR") ||
+                    getCellText("A2").toLowerCase().includes("statutory reserve") ||
+                    getCellText("A3").toLowerCase().includes("statutory reserve") ||
                     headerRow4.includes("statutory reserve");
                 if (!isSRR) {
                     return {
@@ -742,6 +757,23 @@ export async function validateTemplate(
                             "This is not the exact CQ001 Excel template file."
                     };
                 }
+            } else if (
+                cleanId.includes("TXN001") ||
+                /(?:^|[^A-Z0-9])N001(?:[^A-Z0-9]|$)/.test(cleanId)
+            ) {
+                const isN001 =
+                    codeA1.includes("TXN001") ||
+                    /(?:^|[^A-Z0-9])N001(?:[^A-Z0-9]|$)/.test(codeA1) ||
+                    EXPECTED_SHEET_NAME.toLowerCase().includes("transaction user file") ||
+                    getCellText("D3").toUpperCase().includes("DIGITAL & TRADITIONAL TRANSACTION") ||
+                    getCellText("A5").toUpperCase().includes("PAYMENT CHANNEL");
+                if (!isN001) {
+                    return {
+                        isValid: false,
+                        errorMessage:
+                            "This is not the exact N001 Excel template file."
+                    };
+                }
             }
         }
 
@@ -770,8 +802,16 @@ export async function validateTemplate(
             getCellText("B1").toLowerCase().includes("instiution") ||
             codeA1.includes("1IFD001") ||
             codeA1.includes("IFD001");
+        const isSRRHeader =
+            (expectedReportId &&
+                expectedReportId.toUpperCase().includes("SRR")) ||
+            codeA1.includes("SRR") ||
+            getCellText("A6").toLowerCase().includes("institution") ||
+            getCellText("A6").toLowerCase().includes("instiution") ||
+            getCellText("A7").toLowerCase().includes("institution") ||
+            getCellText("A7").toLowerCase().includes("instiution");
 
-        if (!isOP001 && !isZS001 && !isNN001Header && !isLB002Header && !isIFD001Header) {
+        if (!isOP001 && !isZS001 && !isNN001Header && !isLB002Header && !isIFD001Header && !isSRRHeader) {
             // Flexible check: ensure at least one institution code label exists
             const hasHeader = REQUIRED_CELL_CHECKS.some((check) =>
                 getCellText(check.cell).toLowerCase().includes("instiution")

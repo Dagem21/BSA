@@ -40,6 +40,7 @@ const { process2C001, jsonToExcel2C001 } = require("@/utils/services/2C001/2C001
 const { process6F001, jsonToExcel6F001 } = require("@/utils/services/6F001/6F001");
 const { process5C001, jsonToExcel5C001 } = require("@/utils/services/5C001/5C001");
 const { processCQ001 } = require("@/utils/services/CQ001/CQ001");
+const { processN001 } = require("@/utils/services/N001/N001");
 
 function getDirectCellValue(cell: any): string {
     if (!cell || cell === null || cell === undefined) return "";
@@ -287,6 +288,11 @@ export async function POST(request: NextRequest) {
             jsonPayload = process5C001 ? process5C001(worksheet) : null;
         } else if (requestedType.includes("CQ001") || requestedType.includes("IF1CQ001")) {
             jsonPayload = processCQ001 ? processCQ001(worksheet) : null;
+        } else if (
+            requestedType.includes("TXN001") ||
+            /(?:^|[^A-Z0-9])N001(?:[^A-Z0-9]|$)/i.test(requestedType)
+        ) {
+            jsonPayload = processN001 ? processN001(worksheet) : null;
         } else {
             jsonPayload = processLP001 ? processLP001(worksheet) : null;
         }

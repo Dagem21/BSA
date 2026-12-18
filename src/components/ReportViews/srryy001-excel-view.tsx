@@ -52,7 +52,7 @@ export function SRRYY001ExcelView({
         colSuffix: string;
         value: string;
     } | null>({
-        cellRef: "C13",
+        cellRef: "C12",
         code: "165_00001",
         rowDesc: "Net Average Reserve Base (Previous Calendar Month)",
         colSuffix: "Day 1",
@@ -148,7 +148,7 @@ export function SRRYY001ExcelView({
 
     let codeCounter = 1;
     const gridRows = SRRYY001_ROW_DESCRIPTIONS.map((desc, rowIndex) => {
-        const rowExcelNum = 13 + rowIndex;
+        const rowExcelNum = 12 + rowIndex;
         const rowItems = SRRYY001_COL_SUFFIXES.map((colSuffix, colIndex) => {
             const itemCodeNum = codeCounter++;
             const codeStr = `165_${itemCodeNum.toString().padStart(5, "0")}`;

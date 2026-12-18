@@ -193,6 +193,9 @@ export default function StandaloneConverterPage() {
                             <option value="IF1CQ001">
                                 IF1CQ001 — Conventional &amp; Digital Credit Regulatory Return (CQ001)
                             </option>
+                            <option value="TXN001">
+                                TXN001 — Digital &amp; Traditional Transaction Channels Return (N001)
+                            </option>
                         </select>
                     </div>
 

@@ -98,17 +98,96 @@ export async function processSRRYY001Report(
         const formattedStartDate = formatIsoString(startDate);
         const formattedEndDate = formatIsoString(endDate);
 
-        // Update Header Metadata cells
-        worksheet.getCell("B7").value = instCode;
-        worksheet.getCell("B8").value = finYear;
-        worksheet.getCell("B9").value = formattedStartDate;
-        worksheet.getCell("B10").value = formattedEndDate;
+        // Dynamically locate metadata rows (supports A6:C9 and legacy A7:C10 layouts)
+        const metadataTargets: Record<string, number | null> = {
+            inst: null,
+            year: null,
+            start: null,
+            end: null
+        };
+        for (let r = 1; r <= 12; r++) {
+            const labelA = getDirectCellValue(worksheet.getRow(r).getCell(1)).toLowerCase();
+            const labelB = getDirectCellValue(worksheet.getRow(r).getCell(2)).toLowerCase();
+            const combined = `${labelA} ${labelB}`;
+            if (!metadataTargets.inst && (combined.includes("institution code") || combined.includes("instiution code"))) {
+                metadataTargets.inst = r;
+            } else if (!metadataTargets.year && combined.includes("financial year")) {
+                metadataTargets.year = r;
+            } else if (!metadataTargets.start && combined.includes("start date")) {
+                metadataTargets.start = r;
+            } else if (!metadataTargets.end && combined.includes("end date")) {
+                metadataTargets.end = r;
+            }
+        }
 
-        // Read 5 Rows (Rows 13..17) x 36 Cols (Cols C..AH, Day 1..35 + Monthly Avg)
+        const setMetadataValue = (rowNum: number, val: string | number) => {
+            const row = worksheet.getRow(rowNum);
+            const cellA = row.getCell(1);
+            const cellB = row.getCell(2);
+            const cellC = row.getCell(3);
+            const bIsMergedWithA = cellB.isMerged && cellB.master === cellA.master;
+            const useColB =
+                !bIsMergedWithA &&
+                getDirectCellValue(cellC) === "" &&
+                getDirectCellValue(cellB) !== "" &&
+                !getDirectCellValue(cellB).toLowerCase().includes("institution") &&
+                !getDirectCellValue(cellB).toLowerCase().includes("year") &&
+                !getDirectCellValue(cellB).toLowerCase().includes("date");
+            (useColB ? cellB : cellC).value = val;
+        };
+
+        setMetadataValue(metadataTargets.inst ?? 6, instCode);
+        setMetadataValue(metadataTargets.year ?? 7, finYear);
+        setMetadataValue(metadataTargets.start ?? 8, formattedStartDate);
+        setMetadataValue(metadataTargets.end ?? 9, formattedEndDate);
+
+        // Dynamically detect table header row (Code | Descriptions | Day 1 ... Monthly Average)
+        let headerRowNum = 0;
+        for (let r = 1; r <= 20; r++) {
+            const colA = getDirectCellValue(worksheet.getRow(r).getCell(1)).toLowerCase();
+            const colB = getDirectCellValue(worksheet.getRow(r).getCell(2)).toLowerCase();
+            const colC = getDirectCellValue(worksheet.getRow(r).getCell(3)).toLowerCase();
+            if ((colA === "code" && colB.includes("description")) || colC === "day 1") {
+                headerRowNum = r;
+                break;
+            }
+        }
+
+        // Map the 5 expected rows by Code (1..5) or Description keywords, with fallback to headerRow + 1
+        const defaultStartRow = headerRowNum > 0 ? headerRowNum + 1 : 12;
+        const rowMatchers: ReadonlyArray<{ code: string; keyword: string }> = [
+            { code: "1", keyword: "net average reserve base" },
+            { code: "2", keyword: "daily reserve requirement" },
+            { code: "3", keyword: "payment and settlement" },
+            { code: "4", keyword: "excess/deficiency" },
+            { code: "5", keyword: "reserve ratio" }
+        ];
+        const dataRowNumbers: number[] = Array(5).fill(0);
+        const searchStart = headerRowNum > 0 ? headerRowNum + 1 : 10;
+        for (let r = searchStart; r <= searchStart + 12; r++) {
+            const codeVal = getDirectCellValue(worksheet.getRow(r).getCell(1));
+            const descVal = getDirectCellValue(worksheet.getRow(r).getCell(2)).toLowerCase();
+            if (!codeVal && !descVal) continue;
+            for (let idx = 0; idx < rowMatchers.length; idx++) {
+                if (dataRowNumbers[idx] !== 0) continue;
+                const m = rowMatchers[idx];
+                if (descVal.includes(m.keyword) || (codeVal === m.code && descVal !== "")) {
+                    dataRowNumbers[idx] = r;
+                    break;
+                }
+            }
+        }
+        for (let r = 0; r < 5; r++) {
+            if (dataRowNumbers[r] === 0) {
+                dataRowNumbers[r] = defaultStartRow + r;
+            }
+        }
+
+        // Read 5 Rows (matched dynamically, e.g. Rows 12..16 or 13..17) x 36 Cols (Cols C..AL, Day 1..35 + Monthly Avg)
         const grid: string[][] = [];
         for (let r = 0; r < 5; r++) {
             const rowArr: string[] = [];
-            const excelRow = 13 + r;
+            const excelRow = dataRowNumbers[r];
             for (let c = 0; c < 36; c++) {
                 const excelCol = 3 + c;
                 const cell = worksheet.getRow(excelRow).getCell(excelCol);
@@ -179,7 +258,7 @@ export async function processSRRYY001Report(
         let codeCounter = 1;
 
         for (let r = 0; r < 5; r++) {
-            const excelRow = 13 + r;
+            const excelRow = dataRowNumbers[r];
             for (let c = 0; c < 36; c++) {
                 const excelCol = 3 + c;
                 const valStr = grid[r][c];

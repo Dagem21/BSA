@@ -44,6 +44,15 @@ export async function generateExcelFromJson(
         const buf = await wb.xlsx.writeBuffer();
         return Buffer.from(buf);
     }
+    if (
+        returnKey.includes("TXN001") ||
+        /(?:^|[^A-Z0-9])N001(?:[^A-Z0-9]|$)/i.test(returnKey)
+    ) {
+        const { jsonToExcelN001 } = await import("./services/N001/N001");
+        const wb = await jsonToExcelN001(jsonData, outputExcelPath);
+        const buf = await wb.xlsx.writeBuffer();
+        return Buffer.from(buf);
+    }
     if (returnKey.includes("MB001")) {
         const { jsonToExcelMB001 } = await import("./services/MB001/MB001");
         const wb = await jsonToExcelMB001(jsonData, outputExcelPath);
